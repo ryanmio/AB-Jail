@@ -2,6 +2,7 @@
 import { getSupabaseServer } from "@/lib/supabase-server";
 import { alertPipelineFailure } from "@/lib/pipeline-alert";
 import { truncateForAI } from "./constants";
+import { chatCompletion, CLASSIFY_MODEL } from "./openai";
 
 function parseSupabaseUrl(u?: string | null) {
   if (!u || !u.startsWith("supabase://")) return null;
@@ -147,18 +148,13 @@ export async function runClassification(submissionId: string, opts: RunClassific
     }
   }
 
-  const apiKey = process.env.OPENAI_API_KEY;
-  const model = process.env.OPENAI_MODEL_VISION || "gpt-4o-mini";
-  if (!apiKey) return { ok: false, status: 400, error: "openai_key_missing" as const };
+  if (!process.env.OPENAI_API_KEY) return { ok: false, status: 400, error: "openai_key_missing" as const };
+  const model = CLASSIFY_MODEL;
 
   let parsedOut: Record<string, unknown> = {};
   try {
-    const resp = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({ model, messages, reasoning_effort: "low", verbosity: "low" }),
-    });
-    const json = await resp.json();
+    const resp = await chatCompletion("classify", model, { messages, reasoning_effort: "low", verbosity: "low" });
+    const json = resp.json;
     if (!resp.ok) {
       // ensure terminal error state to avoid stuck status
       await supabase.from("submissions").update({ processing_status: "error" }).eq("id", submissionId);

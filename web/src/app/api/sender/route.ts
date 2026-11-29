@@ -4,6 +4,7 @@ import { getSupabaseServer } from "@/lib/supabase-server";
 import { truncateForAI } from "@/server/ai/constants";
 import { alertPipelineFailure } from "@/lib/pipeline-alert";
 import { cleanSenderName } from "@/server/ai/sender-name";
+import { chatCompletion, SMALL_MODEL } from "@/server/ai/openai";
 
 export async function POST(req: NextRequest) {
   const denied = requireInternalSecret(req);
@@ -13,8 +14,7 @@ export async function POST(req: NextRequest) {
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
     return NextResponse.json({ error: "service_key_missing" }, { status: 400 });
   }
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) return NextResponse.json({ error: "openai_key_missing" }, { status: 400 });
+  if (!process.env.OPENAI_API_KEY) return NextResponse.json({ error: "openai_key_missing" }, { status: 400 });
 
   const supabase = getSupabaseServer();
   const body = await req.json().catch(() => null);
@@ -69,7 +69,7 @@ export async function POST(req: NextRequest) {
   }
   console.log("[/api/sender] images", { hasOriginal: !!signedUrl, hasLanding: !!landingSignedUrl });
 
-  const model = process.env.OPENAI_MODEL_VISION || "gpt-4o-mini";
+  const model = SMALL_MODEL;
   type SenderType = "org" | "pac" | "candidate" | "unknown";
   interface SenderResult {
     sender_name: string | null;
@@ -93,17 +93,8 @@ export async function POST(req: NextRequest) {
       { role: "user", content: userContent },
     ];
 
-    const resp = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model,
-        messages,
-        reasoning_effort: "low",
-        verbosity: "low",
-      }),
-    });
-    const json = await resp.json();
+    const resp = await chatCompletion("sender", model, { messages, reasoning_effort: "low", verbosity: "low" });
+    const json = resp.json;
     if (!resp.ok) {
       console.error("[/api/sender] openai_failed", { submissionId, status: resp.status, detail: JSON.stringify(json) });
       await alertPipelineFailure({ step: "sender", submissionId, status: resp.status, detail: json });

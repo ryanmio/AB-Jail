@@ -491,7 +491,6 @@ DATABASE_URL=postgresql://...
 
 # OpenAI
 OPENAI_API_KEY=sk-xxx
-OPENAI_MODEL_VISION=gpt-4o-mini
 
 # OCR
 OCRSPACE_API_KEY=xxx
@@ -616,7 +615,7 @@ simhash64 text          -- 64-bit simhash as string (for PostgreSQL int8 safety)
 - **AB008**: Unverified Matching Program
 
 ### OpenAI Integration
-- Model: gpt-5 and gpt-5-mini
+- Models: gpt-6.1-sol (classification) and gpt-5.6-terra (sender, type detection, PII redaction)
 - Input: raw_text + screenshot image + landing page screenshot + comments
 - Output: JSON with violations array, summary, overall_confidence
 - Each violation: code, title, rationale, evidence_span_indices, severity (1-5), confidence (0-1)

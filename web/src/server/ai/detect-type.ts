@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { chatCompletion, SMALL_MODEL } from "./openai";
 
 export type MessageType = "sms" | "email" | "web" | "social" | "other" | "unknown";
 
@@ -35,7 +36,7 @@ export async function detectScreenshotType(
     keyLength: apiKey.length,
   });
 
-  const model = "gpt-5-mini-2025-08-07";
+  const model = SMALL_MODEL;
   
   const system = `You are classifying the medium/type of a screenshot by visually analyzing the image.
 
@@ -81,12 +82,7 @@ Be conservative with confidence. Only use high confidence (≥0.7) when visual i
     const controller = new AbortController();
     const timeout = timeoutMs ? setTimeout(() => controller.abort(), timeoutMs) : undefined;
     
-    const requestBody = { 
-      model, 
-      messages,
-      reasoning_effort: "low",
-      verbosity: "low",
-    };
+    const requestBody = { messages, reasoning_effort: "low", verbosity: "low" };
     
     console.log("/api/ocr:type_detection:calling_openai", { 
       model, 
@@ -95,21 +91,13 @@ Be conservative with confidence. Only use high confidence (≥0.7) when visual i
     });
     
     const startTime = Date.now();
-    const resp = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: { 
-        "Content-Type": "application/json", 
-        Authorization: `Bearer ${apiKey}` 
-      },
-      body: JSON.stringify(requestBody),
-      signal: controller.signal,
-    });
+    const resp = await chatCompletion("detect-type", model, requestBody, controller.signal);
     
     if (timeout) clearTimeout(timeout);
     const elapsed = Date.now() - startTime;
     
     if (!resp.ok) {
-      const errorBody = await resp.json().catch(() => null);
+      const errorBody = resp.json;
       console.error("/api/ocr:type_detection:openai_failed", { 
         status: resp.status, 
         elapsed,
@@ -125,7 +113,7 @@ Be conservative with confidence. Only use high confidence (≥0.7) when visual i
       };
     }
     
-    const json = await resp.json();
+    const json = resp.json;
     const content = (json as any)?.choices?.[0]?.message?.content?.trim() || "{}";
     
     try {

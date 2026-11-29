@@ -56,3 +56,35 @@ export async function alertPipelineFailure(opts: {
     console.error("pipeline-alert:error", String(e));
   }
 }
+
+/**
+ * Email the site admin once per UTC day when a model's token usage passes its alert level. Never throws.
+ */
+export async function alertTokenUsage(opts: { model: string; used: number; alertAt: number }): Promise<void> {
+  try {
+    const to = env.ALERT_EMAIL_TO || env.DATA_REQUEST_EMAIL;
+    if (!env.RESEND_API_KEY || !to) return;
+
+    const day = new Date().toISOString().slice(0, 10);
+    const key = `token-usage/${opts.model}/${day}`;
+    if (lastSent.has(key)) return;
+    lastSent.set(key, Date.now());
+
+    const text = [
+      `${opts.model} has used ${opts.used.toLocaleString("en-US")} tokens today (${day} UTC).`,
+      `The alert level is ${opts.alertAt.toLocaleString("en-US")}.`,
+      "",
+      "Nothing has been paused. The count resets at 00:00 UTC.",
+    ].join("\n");
+
+    const resend = new Resend(env.RESEND_API_KEY);
+    // The idempotency key dedupes across serverless instances.
+    const { error } = await resend.emails.send(
+      { from: "AB Jail <notifications@abjail.org>", to, subject: `[AB Jail] High AI token usage today: ${opts.model}`, text },
+      { idempotencyKey: key }
+    );
+    if (error) console.error("pipeline-alert:send_failed", JSON.stringify(error));
+  } catch (e) {
+    console.error("pipeline-alert:error", String(e));
+  }
+}

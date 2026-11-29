@@ -3,6 +3,7 @@ import { getSupabaseServer } from "@/lib/supabase-server";
 import { env } from "@/lib/env";
 import { truncateForAI } from "./constants";
 import { cleanSenderName } from "./sender-name";
+import { chatCompletion, SMALL_MODEL } from "./openai";
 
 export type SenderType = "org" | "pac" | "candidate" | "unknown";
 
@@ -48,9 +49,7 @@ export async function runSenderExtraction(submissionId: string) {
     }
   }
 
-  const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) return { ok: false as const, status: 400, error: "openai_key_missing" as const };
-  const model = process.env.OPENAI_MODEL_VISION || "gpt-5-mini-2025-08-07";
+  if (!process.env.OPENAI_API_KEY) return { ok: false as const, status: 400, error: "openai_key_missing" as const };
 
   type ImageUrlPart = { type: "image_url"; image_url: { url: string } };
   type TextPart = { type: "text"; text: string };
@@ -84,12 +83,8 @@ export async function runSenderExtraction(submissionId: string) {
     confidence: 0.2,
   };
   try {
-    const resp = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({ model, messages, reasoning_effort: "low", verbosity: "low" }),
-    });
-    const json = await resp.json();
+    const resp = await chatCompletion("sender", SMALL_MODEL, { messages, reasoning_effort: "low", verbosity: "low" });
+    const json = resp.json;
     if (!resp.ok) {
       return { ok: false as const, status: 502, error: "openai_failed" as const, detail: json } as const;
     }

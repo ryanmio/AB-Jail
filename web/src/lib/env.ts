@@ -14,7 +14,6 @@ const EnvSchema = z.object({
   DATABASE_URL: z.string().optional(),
 
   OPENAI_API_KEY: z.string().optional(),
-  OPENAI_MODEL_VISION: z.string().default("gpt-4o-mini"),
   OCRSPACE_API_KEY: z.string().optional(),
 
   RESEND_API_KEY: z.string().optional(),
@@ -65,7 +64,6 @@ export const env: AppEnv = EnvSchema.parse({
   DATABASE_URL: process.env.DATABASE_URL,
 
   OPENAI_API_KEY: process.env.OPENAI_API_KEY,
-  OPENAI_MODEL_VISION: process.env.OPENAI_MODEL_VISION,
   // Accept both OCRSPACE_API_KEY and OCRspace_API_KEY (user typo tolerance)
   OCRSPACE_API_KEY: process.env.OCRSPACE_API_KEY ?? process.env["OCRspace_API_KEY"],
 

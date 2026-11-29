@@ -2,6 +2,7 @@
 import { truncateForAI } from "./constants";
 import { visibleText } from "./redact-text";
 import { alertPipelineFailure } from "@/lib/pipeline-alert";
+import { chatCompletion, SMALL_MODEL } from "./openai";
 
 export interface PIIDetectionResult {
   strings_to_redact: string[];
@@ -27,7 +28,7 @@ export async function detectPII(
     };
   }
 
-  const model = "gpt-5-mini-2025-08-07";
+  const model = SMALL_MODEL;
 
   const system = `You are identifying PERSONAL INFORMATION that should be redacted from a political fundraising message.
 
@@ -94,24 +95,12 @@ Be conservative with confidence. Only return high confidence (≥0.7) when you f
     });
     
     const startTime = Date.now();
-    const resp = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: { 
-        "Content-Type": "application/json", 
-        Authorization: `Bearer ${apiKey}` 
-      },
-      body: JSON.stringify({ 
-        model, 
-        messages,
-        reasoning_effort: "low",
-        verbosity: "low",
-      }),
-    });
+    const resp = await chatCompletion("redact-pii", model, { messages, reasoning_effort: "low", verbosity: "low" });
     
     const elapsed = Date.now() - startTime;
     
     if (!resp.ok) {
-      const errorBody = await resp.json().catch(() => null);
+      const errorBody = resp.json;
       console.error("detectPII:openai_failed", { 
         status: resp.status, 
         elapsed,
@@ -125,7 +114,7 @@ Be conservative with confidence. Only return high confidence (≥0.7) when you f
       };
     }
     
-    const json = await resp.json();
+    const json = resp.json;
     const content = (json as any)?.choices?.[0]?.message?.content?.trim() || "{}";
     
     try {

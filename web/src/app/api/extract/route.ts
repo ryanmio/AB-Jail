@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireInternalSecret } from "@/lib/internal-auth";
 import { getSupabaseServer } from "@/lib/supabase-server";
+import { chatCompletion, SMALL_MODEL } from "@/server/ai/openai";
 
 export async function POST(req: NextRequest) {
   const denied = requireInternalSecret(req);
@@ -14,9 +15,7 @@ export async function POST(req: NextRequest) {
   const submissionId: string | undefined = body?.submissionId;
   const dataUrl: string | undefined = body?.dataUrl; // data:image/...;base64,xxxx
   if (!submissionId || !dataUrl) return NextResponse.json({ error: "missing_args" }, { status: 400 });
-  const apiKey = process.env.OPENAI_API_KEY;
-  const model = process.env.OPENAI_MODEL_VISION || "gpt-4o-mini";
-  if (!apiKey) return NextResponse.json({ error: "openai_key_missing" }, { status: 400 });
+  if (!process.env.OPENAI_API_KEY) return NextResponse.json({ error: "openai_key_missing" }, { status: 400 });
 
   const [, base64] = dataUrl.split(",");
   const imageMediaType = (dataUrl.match(/^data:(.*?);base64,/)?.[1]) || "image/png";
@@ -26,26 +25,18 @@ export async function POST(req: NextRequest) {
 
   let rawText = "";
   try {
-    const resp = await fetch("https://api.openai.com/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model,
-        messages: [
-          {
-            role: "user",
-            content: [
-              { type: "text", text: prompt },
-              { type: "image_url", image_url: { url: `data:${imageMediaType};base64,${imageB64}` } },
-            ],
-          },
-        ]
-      }),
+    const resp = await chatCompletion("extract", SMALL_MODEL, {
+      messages: [
+        {
+          role: "user",
+          content: [
+            { type: "text", text: prompt },
+            { type: "image_url", image_url: { url: `data:${imageMediaType};base64,${imageB64}` } },
+          ],
+        },
+      ],
     });
-    const json = await resp.json();
+    const json = resp.json;
     if (!resp.ok) {
       console.error("openai_error", json);
       return NextResponse.json({ error: "openai_failed", detail: json }, { status: 502 });
